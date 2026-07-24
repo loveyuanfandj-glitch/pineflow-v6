@@ -37,8 +37,10 @@ def test_webhook_deduplicates_retried_events(
 
     assert first_response.status_code == 200
     assert first_response.json()["status"] == "processed"
+    assert first_response.json()["execution"]["status"] == "simulated"
     assert duplicate_response.status_code == 200
     assert duplicate_response.json()["status"] == "duplicate"
+    assert duplicate_response.json()["execution"] is None
     assert Decimal(str(duplicate_response.json()["position"]["quantity"])) == Decimal("2")
     assert len(client.get("/api/v1/events").json()) == 1
 
@@ -105,7 +107,11 @@ def test_read_endpoints_expose_paper_trading_state(
     positions = client.get("/api/v1/positions")
     invalid_limit = client.get("/api/v1/events", params={"limit": 101})
 
-    assert health.json() == {"status": "ok", "execution_mode": "paper"}
+    assert health.json() == {
+        "status": "ok",
+        "execution_mode": "paper",
+        "live_trading_enabled": False,
+    }
     assert events.status_code == 200
     assert events.json()[0]["event_id"] == alert_payload["event_id"]
     assert positions.status_code == 200

@@ -15,10 +15,15 @@ class AlertAction(StrEnum):
     SELL = "sell"
 
 
+class OrderIntent(StrEnum):
+    ENTRY = "entry"
+    EXIT = "exit"
+
+
 class TradingViewAlert(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    version: Literal["1"]
+    version: Literal["1", "2"]
     secret: str = Field(min_length=1, exclude=True)
     event_id: str = Field(min_length=1, max_length=200)
     strategy_id: str = Field(min_length=1, max_length=100)
@@ -29,6 +34,7 @@ class TradingViewAlert(BaseModel):
     price: PositiveDecimal
     timestamp: datetime
     order_id: str = Field(min_length=1, max_length=100)
+    intent: OrderIntent = OrderIntent.ENTRY
 
     @field_validator("timestamp")
     @classmethod
@@ -52,6 +58,7 @@ class WebhookResponse(BaseModel):
     status: Literal["processed", "duplicate"]
     event_id: str
     position: PositionView
+    execution: ExecutionResult | None = None
 
 
 class EventView(BaseModel):
@@ -65,8 +72,18 @@ class EventView(BaseModel):
     source_timestamp: datetime
     order_id: str
     received_at: datetime
+    intent: OrderIntent
 
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
-    execution_mode: Literal["paper"]
+    execution_mode: Literal["paper", "binance_futures", "futu"]
+    live_trading_enabled: bool
+
+
+class ExecutionResult(BaseModel):
+    venue: Literal["paper", "binance_usdm", "futu"]
+    environment: Literal["paper", "testnet", "simulate", "live"]
+    status: str
+    broker_order_id: str
+    client_order_id: str

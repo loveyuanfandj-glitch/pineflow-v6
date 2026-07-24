@@ -3,11 +3,13 @@
 ## 1. Add the strategy
 
 1. Open TradingView's Pine Editor.
-2. Copy `pine/pineflow_orb_strategy.pine` into the editor.
+2. Copy either `pine/pineflow_orb_strategy.pine` or
+   `pine/pineflow_ict_fvg_strategy.pine` into the editor.
 3. Save it and choose **Add to chart**.
 4. Use a standard candlestick chart.
-5. Keep the confirmation timeframe higher than the chart timeframe. The script
-   intentionally stops with a runtime error when this invariant is violated.
+5. Keep confirmation timeframes higher than the chart timeframe. Run the ICT
+   strategy specifically on a one-minute chart. The scripts intentionally stop
+   with a runtime error when these invariants are violated.
 
 The default sessions use `America/New_York`. Adjust the opening range, trading
 session, and timezone together for the market being tested.
@@ -28,7 +30,7 @@ before evaluating results.
 ## 3. Create the order-fill alert
 
 1. Select **Create Alert**.
-2. Choose `PineFlow v6 — ORB Risk Strategy` as the condition.
+2. Choose the active PineFlow strategy as the condition.
 3. Select **Order fills only**.
 4. Set the webhook URL to:
 
@@ -56,14 +58,14 @@ Before exposing the endpoint publicly:
 2. Confirm duplicate submissions do not change the position.
 3. Check `/api/v1/events` and `/api/v1/positions`.
 4. Use a long random secret and HTTPS at the public edge.
-5. Keep PineFlow in paper mode.
+5. Keep `PINEFLOW_EXECUTION_MODE=paper`.
 
 ## Signal timing and repainting
 
 Entry conditions require `barstate.isconfirmed`, so entries wait for the chart
-bar to close. Higher-timeframe EMA data uses the previous completed
-higher-timeframe value with `lookahead = barmerge.lookahead_on`; it does not
-consume an unfinished higher-timeframe bar.
+bar to close. Higher-timeframe requests use previous completed values with
+`lookahead = barmerge.lookahead_on`; they do not consume unfinished
+higher-timeframe bars.
 
 The live bar can still visually move before it closes, and market-data revisions
 can alter historical datasets. The strategy does not claim that all differences

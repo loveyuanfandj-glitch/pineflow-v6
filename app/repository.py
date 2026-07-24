@@ -41,6 +41,7 @@ class Repository:
                     price TEXT NOT NULL,
                     source_timestamp TEXT NOT NULL,
                     order_id TEXT NOT NULL,
+                    intent TEXT NOT NULL DEFAULT 'entry',
                     received_at TEXT NOT NULL
                 );
 
@@ -55,6 +56,13 @@ class Repository:
                 );
                 """
             )
+            event_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(events)").fetchall()
+            }
+            if "intent" not in event_columns:
+                connection.execute(
+                    "ALTER TABLE events ADD COLUMN intent TEXT NOT NULL DEFAULT 'entry'"
+                )
 
     def process_alert(self, alert: TradingViewAlert) -> WebhookResponse:
         received_at = datetime.now(UTC)
@@ -94,8 +102,9 @@ class Repository:
                     price,
                     source_timestamp,
                     order_id,
+                    intent,
                     received_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     alert.event_id,
@@ -107,6 +116,7 @@ class Repository:
                     str(alert.price),
                     alert.timestamp.isoformat(),
                     alert.order_id,
+                    alert.intent.value,
                     received_at.isoformat(),
                 ),
             )
@@ -189,6 +199,7 @@ class Repository:
                     price,
                     source_timestamp,
                     order_id,
+                    intent,
                     received_at
                 FROM events
                 ORDER BY received_at DESC
@@ -207,6 +218,7 @@ class Repository:
                 price=Decimal(row["price"]),
                 source_timestamp=datetime.fromisoformat(row["source_timestamp"]),
                 order_id=row["order_id"],
+                intent=row["intent"],
                 received_at=datetime.fromisoformat(row["received_at"]),
             )
             for row in rows
