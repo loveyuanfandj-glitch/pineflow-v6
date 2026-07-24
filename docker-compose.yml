@@ -1,0 +1,15 @@
+services:
+  api:
+    build: .
+    environment:
+      PINEFLOW_WEBHOOK_SECRET: ${PINEFLOW_WEBHOOK_SECRET:-change-me-before-use}
+      PINEFLOW_DATABASE_PATH: /app/data/pineflow.db
+      PINEFLOW_DISCORD_WEBHOOK_URL: ${PINEFLOW_DISCORD_WEBHOOK_URL:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - pineflow-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  pineflow-data:

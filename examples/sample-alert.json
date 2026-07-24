@@ -1,0 +1,13 @@
+{
+  "secret": "replace-with-your-secret",
+  "version": "1",
+  "event_id": "pineflow-orb-v1-BTCUSDT-15-Long-2026-07-24T01:00:00Z",
+  "strategy_id": "pineflow-orb-v1",
+  "symbol": "BTCUSDT",
+  "timeframe": "15",
+  "action": "buy",
+  "quantity": 2,
+  "price": 100,
+  "timestamp": "2026-07-24T01:00:00Z",
+  "order_id": "Long"
+}
