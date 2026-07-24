@@ -1,5 +1,5 @@
 //@version=6
-//@strategy_alert_message {"secret":"REPLACE_ME","version":"1","event_id":"pineflow-orb-v1-{{ticker}}-{{interval}}-{{strategy.order.id}}-{{time}}","strategy_id":"pineflow-orb-v1","symbol":"{{ticker}}","timeframe":"{{interval}}","action":"{{strategy.order.action}}","quantity":{{strategy.order.contracts}},"price":{{strategy.order.price}},"timestamp":"{{time}}","order_id":"{{strategy.order.id}}"}
+//@strategy_alert_message {"secret":"REPLACE_ME","version":"2","event_id":"pineflow-orb-v1-{{ticker}}-{{interval}}-{{strategy.order.id}}-{{time}}","strategy_id":"pineflow-orb-v1","symbol":"{{ticker}}","timeframe":"{{interval}}","action":"{{strategy.order.action}}","quantity":{{strategy.order.contracts}},"price":{{strategy.order.price}},"timestamp":"{{time}}","order_id":"{{strategy.order.id}}","intent":"{{strategy.order.alert_message}}"}
 strategy(
      "PineFlow v6 — ORB Risk Strategy",
      overlay = true,
@@ -126,20 +126,22 @@ if longSignal
         activeStop := close - stopDistance
         activeTargetOne := close + stopDistance * targetOneR
         activeTargetTwo := close + stopDistance * targetTwoR
-        strategy.entry("Long", strategy.long, qty = orderQuantity)
+        strategy.entry("Long", strategy.long, qty = orderQuantity, alert_message = "entry")
         strategy.exit(
              "Long TP1",
              from_entry = "Long",
              stop = activeStop,
              limit = activeTargetOne,
-             qty_percent = 50
+             qty_percent = 50,
+             alert_message = "exit"
         )
         strategy.exit(
              "Long TP2",
              from_entry = "Long",
              stop = activeStop,
              limit = activeTargetTwo,
-             qty_percent = 50
+             qty_percent = 50,
+             alert_message = "exit"
         )
         tradesToday += 1
 else if shortSignal
@@ -149,25 +151,27 @@ else if shortSignal
         activeStop := close + stopDistance
         activeTargetOne := close - stopDistance * targetOneR
         activeTargetTwo := close - stopDistance * targetTwoR
-        strategy.entry("Short", strategy.short, qty = orderQuantity)
+        strategy.entry("Short", strategy.short, qty = orderQuantity, alert_message = "entry")
         strategy.exit(
              "Short TP1",
              from_entry = "Short",
              stop = activeStop,
              limit = activeTargetOne,
-             qty_percent = 50
+             qty_percent = 50,
+             alert_message = "exit"
         )
         strategy.exit(
              "Short TP2",
              from_entry = "Short",
              stop = activeStop,
              limit = activeTargetTwo,
-             qty_percent = 50
+             qty_percent = 50,
+             alert_message = "exit"
         )
         tradesToday += 1
 
 if flattenAtSessionEnd and tradingSessionEnded and strategy.position_size != 0
-    strategy.close_all(comment = "Session close")
+    strategy.close_all(comment = "Session close", alert_message = "exit")
 
 if strategy.position_size == 0 and strategy.position_size[1] != 0
     activeStop := na

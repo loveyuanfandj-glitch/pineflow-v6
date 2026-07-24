@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pineflow-v6"
-version = "0.1.0"
-description = "Paper-trading webhook gateway for TradingView Pine Script v6 strategies"
+version = "0.2.0"
+description = "TradingView webhook gateway with paper, Binance, and Futu execution adapters"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -16,6 +16,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+binance = [
+    "binance-sdk-derivatives-trading-usds-futures>=14.0,<15.0",
+]
+futu = [
+    "futu-api>=10.9,<11.0",
+]
 dev = [
     "httpx2>=2.9,<3.0",
     "pytest>=8.0,<9.0",

@@ -1,22 +1,24 @@
 # PineFlow v6
 
-PineFlow is a portfolio-ready TradingView automation project: a Pine Script v6
-opening-range-breakout strategy sends order-fill alerts to a FastAPI gateway,
-which maintains an idempotent paper-trading ledger in SQLite.
+PineFlow is a portfolio-ready TradingView automation project. It includes Pine
+Script v6 ORB and multi-timeframe ICT strategies plus a FastAPI webhook gateway
+with paper, Binance USDⓈ-M Futures, and Futu OpenD execution adapters.
 
-> PineFlow never sends live broker orders. It is educational software for
-> demonstrating strategy engineering, webhook integration, and execution-state
-> handling. Backtest results are not a promise of future performance.
+> Paper mode is the default. External adapters use Binance Futures Testnet or
+> Futu simulated trading until `PINEFLOW_LIVE_TRADING_ENABLED=true` is set
+> explicitly. This is educational software, and backtest results are not a
+> promise of future performance.
 
 ## What it demonstrates
 
-- Pine Script v6 strategy development with confirmed-bar signals
-- Non-repainting higher-timeframe confirmation
+- Pine Script v6 ORB and deterministic ICT/FVG strategy development
+- Confirmed 4H context, 15m setup, and 1m execution logic
 - ATR-based position sizing, partial exits, and session controls
-- TradingView order-fill JSON payloads
+- Versioned TradingView order-fill JSON with entry/exit intent
 - Shared-secret validation and idempotent event processing
-- Correct paper-position accounting for adds, reductions, closes, and reversals
+- Paper/shadow-position accounting for adds, reductions, closes, and reversals
 - Decimal-based quantity, average-price, and realized-PnL calculations
+- Optional Binance USDⓈ-M Futures and Futu OpenD order routing
 - SQLite persistence, optional Discord notifications, Docker, tests, and CI
 
 ## Architecture
@@ -25,9 +27,13 @@ which maintains an idempotent paper-trading ledger in SQLite.
 flowchart LR
     TV["TradingView<br/>Pine Script v6"] -->|Order-fill JSON| API["FastAPI<br/>Webhook gateway"]
     API --> AUTH["Secret validation<br/>and deduplication"]
-    AUTH --> PAPER["Paper fill engine"]
-    PAPER --> DB[("SQLite<br/>events + positions")]
-    PAPER -. optional .-> DISCORD["Discord webhook"]
+    AUTH --> LEDGER["Paper / shadow ledger"]
+    AUTH --> ROUTER{"Execution mode"}
+    ROUTER --> PAPER["Paper"]
+    ROUTER --> BINANCE["Binance USD-M<br/>Testnet or live"]
+    ROUTER --> FUTU["Futu OpenD<br/>simulate or live"]
+    LEDGER --> DB[("SQLite<br/>events + positions")]
+    LEDGER -. optional .-> DISCORD["Discord webhook"]
 ```
 
 ## Quick start
@@ -80,11 +86,10 @@ flowchart LR
 Interactive API documentation is available at
 [http://localhost:8000/docs](http://localhost:8000/docs).
 
-## TradingView strategy
+## TradingView strategies
 
-The strategy lives at
-[`pine/pineflow_orb_strategy.pine`](pine/pineflow_orb_strategy.pine).
-It uses:
+The original strategy lives at
+[`pine/pineflow_orb_strategy.pine`](pine/pineflow_orb_strategy.pine) and uses:
 
 - a configurable opening range and trading session;
 - confirmed local-bar breakouts;
@@ -94,6 +99,21 @@ It uses:
 - maximum daily loss, maximum drawdown, and daily trade limits;
 - optional flattening when the trading session ends;
 - an on-chart status dashboard.
+
+The ICT strategy lives at
+[`pine/pineflow_ict_fvg_strategy.pine`](pine/pineflow_ict_fvg_strategy.pine).
+It implements a deterministic version of the workflow in the reference:
+
+- confirmed 4H EMA bias and expansion/pullback state;
+- the latest confirmed three-candle 4H fair value gap;
+- a 15m FVG touch, liquidity sweep, and MSS or CISD confirmation;
+- a retrace into the confirmed 15m FVG;
+- a 1m liquidity sweep followed by a 1m FVG and MSS/CISD break;
+- a sweep-based stop and opposing 15m liquidity target with an R fallback.
+
+Run the ICT strategy on a one-minute chart. See
+[`docs/ict-strategy.md`](docs/ict-strategy.md) for the exact objective
+definitions used for the otherwise discretionary ICT terms.
 
 See [`docs/tradingview-setup.md`](docs/tradingview-setup.md) for alert setup and
 [`docs/backtest-methodology.md`](docs/backtest-methodology.md) before interpreting
@@ -111,21 +131,48 @@ Example:
 ```json
 {
   "secret": "replace-with-your-secret",
-  "version": "1",
-  "event_id": "pineflow-orb-v1-BTCUSDT-15-Long-2026-07-24T01:00:00Z",
-  "strategy_id": "pineflow-orb-v1",
+  "version": "2",
+  "event_id": "pineflow-ict-v1-BTCUSDT-1-ICT-Long-2026-07-24T01:00:00Z",
+  "strategy_id": "pineflow-ict-v1",
   "symbol": "BTCUSDT",
-  "timeframe": "15",
+  "timeframe": "1",
   "action": "buy",
   "quantity": 2,
   "price": 100,
   "timestamp": "2026-07-24T01:00:00Z",
-  "order_id": "Long"
+  "order_id": "ICT Long",
+  "intent": "entry"
 }
 ```
 
 `event_id` is the idempotency key. Resending the same event returns
 `"status": "duplicate"` without applying the fill again.
+
+`intent` is `entry` or `exit`. Binance uses it to make exit orders
+`reduceOnly` in one-way position mode.
+
+## Broker execution
+
+`PINEFLOW_EXECUTION_MODE` accepts:
+
+| Mode | `live=false` | `live=true` |
+| --- | --- | --- |
+| `paper` | Local simulation | Local simulation |
+| `binance_futures` | Binance Futures Testnet | Binance USDⓈ-M live |
+| `futu` | Futu simulated account | Futu real account |
+
+Install only the adapter needed for local development:
+
+```bash
+python -m pip install -e '.[binance]'
+# or
+python -m pip install -e '.[futu]'
+```
+
+Keep `PINEFLOW_LIVE_TRADING_ENABLED=false` until testnet/simulated orders,
+symbol mapping, quantity steps, account mode, and reconciliation have all been
+verified. Complete setup and limitations are documented in
+[`docs/broker-execution.md`](docs/broker-execution.md).
 
 ## API
 
@@ -160,8 +207,8 @@ uvicorn app.main:app --reload
 
 ```text
 pineflow-v6/
-├── app/                    # FastAPI, ledger, paper broker, notifier
-├── pine/                   # Pine Script v6 strategy
+├── app/                    # FastAPI, ledger, execution adapters, notifier
+├── pine/                   # ORB and ICT Pine Script v6 strategies
 ├── tests/                  # Unit and API tests
 ├── examples/               # Replayable webhook payload
 ├── docs/                   # Setup and backtest methodology
@@ -172,10 +219,9 @@ pineflow-v6/
 
 ## Roadmap
 
+- Broker order-status reconciliation and fill-stream consumers
 - Paper account equity and unrealized PnL
 - Prometheus metrics and structured audit logs
-- Telegram notification adapter
-- Exchange-testnet adapter behind an explicit feature flag
 - Golden-file comparison against exported TradingView trades
 
 ## License

@@ -25,7 +25,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
 @pytest.fixture
 def alert_payload() -> dict[str, object]:
     return {
-        "version": "1",
+        "version": "2",
         "secret": "test-secret",
         "event_id": "Long-2026-07-24T01:00:00Z",
         "strategy_id": "pineflow-orb-v1",
@@ -36,4 +36,5 @@ def alert_payload() -> dict[str, object]:
         "price": "100",
         "timestamp": "2026-07-24T01:00:00Z",
         "order_id": "Long",
+        "intent": "entry",
     }

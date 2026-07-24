@@ -23,7 +23,7 @@ class DiscordNotifier:
         message = (
             f"**{alert.strategy_id}** {alert.action.value.upper()} "
             f"{alert.quantity} {alert.symbol} @ {alert.price}\n"
-            f"Paper position: {result.position.side} {result.position.quantity} | "
+            f"Shadow position: {result.position.side} {result.position.quantity} | "
             f"Realized PnL: {result.position.realized_pnl}"
         )
         request = Request(
