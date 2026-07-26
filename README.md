@@ -9,6 +9,14 @@ with paper, Binance USDⓈ-M Futures, and Futu OpenD execution adapters.
 > explicitly. This is educational software, and backtest results are not a
 > promise of future performance.
 
+## Demo evidence
+
+![PineFlow FastAPI overview](docs/images/api-overview.png)
+
+![A validated TradingView webhook and resulting paper position](docs/images/webhook-success.png)
+
+![Repository structure and verification commands](docs/images/repository-overview.png)
+
 ## What it demonstrates
 
 - Pine Script v6 ORB and deterministic ICT/FVG strategy development
