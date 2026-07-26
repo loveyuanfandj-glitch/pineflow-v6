@@ -81,6 +81,21 @@ class HealthResponse(BaseModel):
     live_trading_enabled: bool
 
 
+class DashboardSummary(BaseModel):
+    processed_events: int
+    active_positions: int
+    total_realized_pnl: Decimal
+    gross_exposure: Decimal
+
+
+class DashboardSnapshot(BaseModel):
+    generated_at: datetime
+    health: HealthResponse
+    summary: DashboardSummary
+    positions: list[PositionView]
+    events: list[EventView]
+
+
 class ExecutionResult(BaseModel):
     venue: Literal["paper", "binance_usdm", "futu"]
     environment: Literal["paper", "testnet", "simulate", "live"]

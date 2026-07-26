@@ -1,9 +1,14 @@
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
+from decimal import Decimal
 from hmac import compare_digest
+from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings
 from app.execution import (
@@ -12,6 +17,8 @@ from app.execution import (
     create_order_executor,
 )
 from app.models import (
+    DashboardSnapshot,
+    DashboardSummary,
     EventView,
     HealthResponse,
     PositionView,
@@ -91,6 +98,53 @@ def create_app(
     )
     def events(limit: int = Query(default=50, ge=1, le=100)) -> list[EventView]:
         return repository.list_events(limit)
+
+    @app.get(
+        "/api/v1/dashboard",
+        response_model=DashboardSnapshot,
+        tags=["operations"],
+    )
+    def dashboard() -> DashboardSnapshot:
+        current_positions = repository.list_positions()
+        recent_events = repository.list_events(50)
+        return DashboardSnapshot(
+            generated_at=datetime.now(UTC),
+            health=HealthResponse(
+                status="ok",
+                execution_mode=resolved_executor.mode,
+                live_trading_enabled=resolved_executor.live_trading_enabled,
+            ),
+            summary=DashboardSummary(
+                processed_events=len(recent_events),
+                active_positions=sum(position.side != "flat" for position in current_positions),
+                total_realized_pnl=sum(
+                    (position.realized_pnl for position in current_positions),
+                    start=Decimal(0),
+                ),
+                gross_exposure=sum(
+                    (
+                        abs(position.quantity * position.average_price)
+                        for position in current_positions
+                    ),
+                    start=Decimal(0),
+                ),
+            ),
+            positions=current_positions,
+            events=recent_events,
+        )
+
+    dashboard_dist = Path(__file__).resolve().parents[1] / "ui" / "dist"
+    if dashboard_dist.is_dir():
+
+        @app.get("/", include_in_schema=False)
+        def dashboard_redirect() -> RedirectResponse:
+            return RedirectResponse(url="/dashboard/")
+
+        app.mount(
+            "/dashboard",
+            StaticFiles(directory=dashboard_dist, html=True),
+            name="dashboard",
+        )
 
     return app
 

@@ -2,7 +2,9 @@
 
 PineFlow is a portfolio-ready TradingView automation project. It includes Pine
 Script v6 ORB and multi-timeframe ICT strategies plus a FastAPI webhook gateway
-with paper, Binance USDⓈ-M Futures, and Futu OpenD execution adapters.
+with paper, Binance USDⓈ-M Futures, and Futu OpenD execution adapters. A React
+operations console makes execution state, inventory, PnL, and the complete
+webhook path inspectable from one screen.
 
 > Paper mode is the default. External adapters use Binance Futures Testnet or
 > Futu simulated trading until `PINEFLOW_LIVE_TRADING_ENABLED=true` is set
@@ -10,6 +12,10 @@ with paper, Binance USDⓈ-M Futures, and Futu OpenD execution adapters.
 > promise of future performance.
 
 ## Demo evidence
+
+![PineFlow execution control showing equity, positions, routing, and recent signals](docs/images/dashboard-overview.jpg)
+
+![The signed TradingView signal replay workflow](docs/images/signal-replay.jpg)
 
 ![PineFlow FastAPI overview](docs/images/api-overview.png)
 
@@ -28,12 +34,32 @@ with paper, Binance USDⓈ-M Futures, and Futu OpenD execution adapters.
 - Decimal-based quantity, average-price, and realized-PnL calculations
 - Optional Binance USDⓈ-M Futures and Futu OpenD order routing
 - SQLite persistence, optional Discord notifications, Docker, tests, and CI
+- React/TypeScript operations console with a signed signal replay workflow
+
+## Operations console
+
+The console is a real client of `GET /api/v1/dashboard` and the existing
+TradingView webhook endpoint. It provides:
+
+- execution-mode and live-trading visibility;
+- aggregate gross exposure, realized PnL, event count, and active positions;
+- current inventory and recent accepted event views;
+- an execution-path visualization from TradingView through broker routing;
+- a signal composer that still requires the server-side webhook secret; and
+- an explicitly labelled presentation dataset when the API is unavailable.
+
+Docker builds the frontend and serves it from FastAPI at
+[http://localhost:8000/dashboard/](http://localhost:8000/dashboard/). For the
+separate frontend development workflow, see
+[`docs/operations-console.md`](docs/operations-console.md).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     TV["TradingView<br/>Pine Script v6"] -->|Order-fill JSON| API["FastAPI<br/>Webhook gateway"]
+    UI["React operations<br/>console"] -->|Dashboard snapshot| API
+    UI -->|Signed replay| API
     API --> AUTH["Secret validation<br/>and deduplication"]
     AUTH --> LEDGER["Paper / shadow ledger"]
     AUTH --> ROUTER{"Execution mode"}
@@ -75,6 +101,9 @@ flowchart LR
    ```bash
    curl http://localhost:8000/health
    ```
+
+   Open the operations console at
+   [http://localhost:8000/dashboard/](http://localhost:8000/dashboard/).
 
 4. Send the sample fill after replacing the secret:
 
@@ -187,6 +216,7 @@ verified. Complete setup and limitations are documented in
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | Liveness and execution mode |
+| `GET` | `/api/v1/dashboard` | Aggregated operations snapshot for the console |
 | `POST` | `/api/v1/webhooks/tradingview` | Validate and apply a paper fill |
 | `GET` | `/api/v1/positions` | Current paper positions and realized PnL |
 | `GET` | `/api/v1/events?limit=50` | Recent accepted fill events |
@@ -211,11 +241,22 @@ export PINEFLOW_WEBHOOK_SECRET='replace-with-a-long-random-secret'
 uvicorn app.main:app --reload
 ```
 
+Run the console with hot reload in another terminal:
+
+```bash
+cd ui
+npm ci
+npm run dev
+```
+
+The Vite development server proxies `/api` and `/health` to port `8000`.
+
 ## Repository layout
 
 ```text
 pineflow-v6/
 ├── app/                    # FastAPI, ledger, execution adapters, notifier
+├── ui/                     # React/TypeScript operations console
 ├── pine/                   # ORB and ICT Pine Script v6 strategies
 ├── tests/                  # Unit and API tests
 ├── examples/               # Replayable webhook payload
