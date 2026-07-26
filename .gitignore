@@ -6,4 +6,6 @@ __pycache__/
 *.py[cod]
 data/
 dist/
+node_modules/
+*.tsbuildinfo
 *.egg-info/

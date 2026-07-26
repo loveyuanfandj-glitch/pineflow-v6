@@ -117,3 +117,29 @@ def test_read_endpoints_expose_paper_trading_state(
     assert positions.status_code == 200
     assert positions.json()[0]["side"] == "long"
     assert invalid_limit.status_code == 422
+
+
+# Validates the dashboard aggregates exposure, PnL, positions, events, and execution health.
+def test_dashboard_snapshot_aggregates_operational_state(
+    client: TestClient,
+    alert_payload: dict[str, object],
+) -> None:
+    client.post("/api/v1/webhooks/tradingview", json=alert_payload)
+
+    response = client.get("/api/v1/dashboard")
+
+    assert response.status_code == 200
+    snapshot = response.json()
+    assert snapshot["health"] == {
+        "status": "ok",
+        "execution_mode": "paper",
+        "live_trading_enabled": False,
+    }
+    assert snapshot["summary"] == {
+        "processed_events": 1,
+        "active_positions": 1,
+        "total_realized_pnl": "0",
+        "gross_exposure": "200",
+    }
+    assert snapshot["positions"][0]["symbol"] == alert_payload["symbol"]
+    assert snapshot["events"][0]["event_id"] == alert_payload["event_id"]
